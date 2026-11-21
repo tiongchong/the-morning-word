@@ -1,0 +1,42 @@
+name: Documentation
+on:
+  push:
+    branches:
+      - master
+      - main
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/configure-pages@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: 3.x
+      - run: pip install zensical zensical-i18n
+      - run: zensical-i18n build --clean
+      - name: Verify and clean artifact (remove symlinks)
+        run: |
+          if [ -d site ]; then
+            # Find and remove any symlinks
+            find site -type l -delete 2>/dev/null || true
+            # Find and report hard links
+            hardlinks=$(find site -type f -links +1 2>/dev/null | wc -l)
+            if [ "$hardlinks" -gt 0 ]; then
+              echo "Warning: Found $hardlinks files with hard links"
+            fi
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: github-pages
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deployment
